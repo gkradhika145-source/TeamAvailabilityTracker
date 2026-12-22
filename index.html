@@ -1,0 +1,220 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Availability Tracker</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 0;
+            padding: 25px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #263445;
+        }
+
+        .count {
+            background: white;
+            padding: 20px;
+            text-align: center;
+            border-radius: 12px;
+            margin: 25px 0;
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        #availableCount {
+            color: #16a34a;
+            font-size: 28px;
+        }
+
+        .members {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 18px;
+        }
+
+        .card {
+            padding: 22px;
+            border-radius: 12px;
+            background: #e5e7eb;
+            transition: 0.2s;
+        }
+
+        .card.available {
+            background: #dcfce7;
+        }
+
+        .card h3 {
+            margin-top: 0;
+        }
+
+        .status {
+            font-weight: bold;
+        }
+
+        .toggle {
+            width: 48px;
+            height: 25px;
+            cursor: pointer;
+            accent-color: #16a34a;
+        }
+
+        .toggle:disabled {
+            cursor: wait;
+        }
+
+        #error {
+            color: #dc2626;
+            text-align: center;
+            margin: 15px;
+        }
+
+        @media (max-width: 500px) {
+            body {
+                padding: 12px;
+            }
+
+            .members {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>Team Availability Tracker</h1>
+
+    <div class="count">
+        Available Members:
+        <span id="availableCount">0</span>
+    </div>
+
+    <p id="error"></p>
+
+    <div class="members" id="members"></div>
+
+</div>
+
+<script>
+    const membersContainer = document.getElementById("members");
+    const availableCount = document.getElementById("availableCount");
+    const errorMessage = document.getElementById("error");
+
+    async function loadMembers() {
+        try {
+            const response = await fetch("/members");
+
+            if (!response.ok) {
+                throw new Error("Could not load members.");
+            }
+
+            const members = await response.json();
+            renderMembers(members);
+
+        } catch (error) {
+            errorMessage.textContent = error.message;
+        }
+    }
+
+    function renderMembers(members) {
+        membersContainer.innerHTML = "";
+
+        const totalAvailable = members.filter(
+            member => member.available === 1
+        ).length;
+
+        availableCount.textContent = totalAvailable;
+
+        members.forEach(member => {
+            const isAvailable = member.available === 1;
+
+            const card = document.createElement("div");
+            card.className = "card" + (isAvailable ? " available" : "");
+
+            const name = document.createElement("h3");
+            name.textContent = member.name;
+
+            const role = document.createElement("p");
+            role.textContent = member.role;
+
+            const status = document.createElement("p");
+            status.className = "status";
+            status.textContent = isAvailable ? "Available" : "Not Available";
+
+            const toggle = document.createElement("input");
+            toggle.type = "checkbox";
+            toggle.className = "toggle";
+            toggle.checked = isAvailable;
+
+            toggle.addEventListener("change", async () => {
+                const newValue = toggle.checked;
+                const oldValue = !newValue;
+
+                toggle.disabled = true;
+                errorMessage.textContent = "";
+
+                try {
+                    const response = await fetch(`/members/${member.id}`, {
+                        method: "PATCH",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({ available: newValue })
+                    });
+
+                    if (!response.ok) {
+                        throw new Error("Update failed. Please try again.");
+                    }
+
+                    const result = await response.json();
+
+                    if (result.success !== true) {
+                        throw new Error("Update failed. Please try again.");
+                    }
+
+                    member.available = newValue ? 1 : 0;
+                    card.classList.toggle("available", newValue);
+                    status.textContent = newValue ? "Available" : "Not Available";
+
+                    const currentCount = Number(availableCount.textContent);
+                    availableCount.textContent = currentCount + (newValue ? 1 : -1);
+
+                } catch (error) {
+                    toggle.checked = oldValue;
+                    errorMessage.textContent = error.message;
+                } finally {
+                    toggle.disabled = false;
+                }
+            });
+
+            card.appendChild(name);
+            card.appendChild(role);
+            card.appendChild(status);
+            card.appendChild(toggle);
+
+            membersContainer.appendChild(card);
+        });
+    }
+
+    loadMembers();
+</script>
+</body>
+</html>
