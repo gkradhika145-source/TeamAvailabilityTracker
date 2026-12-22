@@ -34,7 +34,7 @@ TeamAvailabilityTracker/
 ## Installation and Running
 
 1. Clone the repository:
-   `git clone YOUR_REPOSITORY_LINK`
+   `git clone https://github.com/gkradhika145-source/TeamAvailabilityTracker.git`
 
 2. Open the project folder:
    `cd TeamAvailabilityTracker`
